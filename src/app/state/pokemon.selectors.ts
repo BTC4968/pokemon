@@ -7,7 +7,8 @@ import {
   shareReplay,
   switchMap,
 } from 'rxjs';
-import { Pokemon, TypeEfficacy } from '../core/models/pokemon.model';
+import { Pokemon, StatName, TypeEfficacy } from '../core/models/pokemon.model';
+import { PokemonSortKey } from './pokemon.store';
 import { PokemonStore } from './pokemon.store';
 import { PokemonGraphqlService } from '../core/services/pokemon-graphql.service';
 
@@ -64,9 +65,8 @@ export class PokemonSelectors {
   ]).pipe(
     map(([list, sort]) => {
       const sorted = [...list].sort((a, b) => {
-        const key = sort.key === 'total' ? 'total' : sort.key;
-        const av = a[key as keyof Pokemon] as number | string;
-        const bv = b[key as keyof Pokemon] as number | string;
+        const av = this.sortValue(a, sort.key);
+        const bv = this.sortValue(b, sort.key);
         if (av < bv) {
           return sort.dir === 'asc' ? -1 : 1;
         }
@@ -76,6 +76,40 @@ export class PokemonSelectors {
         return 0;
       });
       return sorted;
+    }),
+    shareReplay(1),
+  );
+
+  /** Pagination slice of the sorted, filtered list. */
+  readonly paginatedPokemon$ = combineLatest([
+    this.sortedPokemon$,
+    this.state$.pipe(
+      map((s) => ({ pageSize: s.pageSize, pageIndex: s.pageIndex })),
+      distinctUntilChanged((a, b) => a.pageSize === b.pageSize && a.pageIndex === b.pageIndex),
+    ),
+  ]).pipe(
+    map(([list, page]) => {
+      const start = page.pageIndex * page.pageSize;
+      return list.slice(start, start + page.pageSize);
+    }),
+    shareReplay(1),
+  );
+
+  /** Pagination metadata for controls (totals, current range). */
+  readonly paginationMeta$ = combineLatest([
+    this.sortedPokemon$,
+    this.state$.pipe(
+      map((s) => ({ pageSize: s.pageSize, pageIndex: s.pageIndex })),
+      distinctUntilChanged((a, b) => a.pageSize === b.pageSize && a.pageIndex === b.pageIndex),
+    ),
+  ]).pipe(
+    map(([list, page]) => {
+      const total = list.length;
+      const totalPages = Math.max(1, Math.ceil(total / page.pageSize) || 1);
+      const safeIndex = Math.min(page.pageIndex, totalPages - 1);
+      const from = total ? safeIndex * page.pageSize + 1 : 0;
+      const to = Math.min((safeIndex + 1) * page.pageSize, total);
+      return { total, totalPages, pageIndex: safeIndex, pageSize: page.pageSize, from, to };
     }),
     shareReplay(1),
   );
@@ -101,6 +135,35 @@ export class PokemonSelectors {
       return this.pokemonApi.searchPokemon(term);
     }),
   );
+
+  /**
+   * Resolves a sortable scalar for a Pokémon row and column key.
+   *
+   * @param pokemon - Row entity
+   * @param key - Sort column key
+   * @returns Numeric or string sort value
+   */
+  private sortValue(pokemon: Pokemon, key: PokemonSortKey): number | string {
+    if (key === 'total') {
+      return pokemon.total;
+    }
+    if (key === 'name' || key === 'id') {
+      return pokemon[key];
+    }
+    const statKeys: StatName[] = [
+      'hp',
+      'attack',
+      'defense',
+      'special-attack',
+      'special-defense',
+      'speed',
+    ];
+    if (statKeys.includes(key as StatName)) {
+      return pokemon.stats[key as StatName];
+    }
+    const raw = pokemon[key as keyof Pokemon];
+    return typeof raw === 'number' || typeof raw === 'string' ? raw : 0;
+  }
 
   /**
    * Builds a lookup map for type matchup damage factors.

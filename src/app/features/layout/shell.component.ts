@@ -1,8 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { map } from 'rxjs';
-import { AppSignalsService } from '../../core/services/app-signals.service';
+import { AppSignalsService, AppTab } from '../../core/services/app-signals.service';
 import { TrainerGraphqlService } from '../../core/services/trainer-graphql.service';
 import { TrainerStore } from '../../state/trainer.store';
 import { PokemonGraphqlService } from '../../core/services/pokemon-graphql.service';
@@ -36,6 +36,25 @@ export class ShellComponent implements OnInit {
     { initialValue: [] },
   );
 
+  readonly mobileNavOpen = signal(false);
+
+  readonly navItems: { path: string; label: string; icon: string; tab: AppTab }[] = [
+    { path: '/pokedex', label: 'Pokédex', icon: '📖', tab: 'pokedex' },
+    { path: '/teams', label: 'Teams', icon: '🛡️', tab: 'teams' },
+    { path: '/battles', label: 'Battle Log', icon: '⚔️', tab: 'battles' },
+    { path: '/profile', label: 'Profile', icon: '👤', tab: 'profile' },
+  ];
+
+  readonly pageTitle = computed(() => {
+    const titles: Record<AppTab, string> = {
+      pokedex: 'Pokédex',
+      teams: 'Teams',
+      battles: 'Battle Log',
+      profile: 'Profile',
+    };
+    return titles[this.ui.activeTab()] ?? 'Trainer HQ';
+  });
+
   /**
    * Bootstraps trainer data, initial Pokémon batch, and battle feed polling.
    */
@@ -47,6 +66,15 @@ export class ShellComponent implements OnInit {
     this.pokemonApi.fetchTypeMatchups().subscribe((efficacies) => {
       this.pokemonStore.patch({ typeEfficacies: efficacies });
     });
+  }
+
+  /**
+   * Closes the mobile navigation drawer.
+   */
+  closeMobileNav(): void {
+    if (this.mobileNavOpen()) {
+      this.mobileNavOpen.set(false);
+    }
   }
 
   /**

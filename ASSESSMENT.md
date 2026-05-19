@@ -69,7 +69,7 @@ query GetAbilities($pokemonId: Int) {
 npx json-graphql-server db.js --port 4000
 ```
 
-See `db.js` in the repository root for seed data (`trainers`, `teams`, `battles`, `battle_log`).
+See `db.js` in the repository root for seed data (`trainers`, `teams`, `battles`, `battleLogs`).
 
 ---
 
@@ -95,7 +95,7 @@ See `db.js` in the repository root for seed data (`trainers`, `teams`, `battles`
 
 **Subscription (Local/Simulated):**
 
-- Live battle log feed: `interval(5000)` + `switchMap` to poll `battle_log`, emit only new entries
+- Live battle log feed: `interval(5000)` + `switchMap` to poll `battleLogs`, emit only new entries
 - Comment clearly why polling is used instead of true WebSocket subscriptions
 
 ### 2. RxJS State Management

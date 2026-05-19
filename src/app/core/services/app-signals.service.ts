@@ -5,7 +5,7 @@ import { TrainerStore } from '../../state/trainer.store';
 import { PokemonStore } from '../../state/pokemon.store';
 
 /** UI tabs available in the shell navigation. */
-export type AppTab = 'pokedex' | 'teams' | 'battles' | 'profile' | 'dashboard';
+export type AppTab = 'pokedex' | 'teams' | 'battles' | 'profile';
 
 /**
  * Central signal-based UI state shared across feature components.
@@ -35,10 +35,13 @@ export class AppSignalsService {
   });
 
   readonly winLossRatio = computed(() => {
-    const battles = this.trainerStore.snapshot().battles;
+    const trainerId = this.currentTrainerId();
+    const battles = this.trainerStore
+      .snapshot()
+      .battles.filter((b) => Number(b.trainer_id) === Number(trainerId));
     const wins = battles.filter((b) => b.result === 'win').length;
     const losses = battles.length - wins;
-    return { wins, losses, ratio: battles.length ? wins / battles.length : 0 };
+    return { wins, losses, total: battles.length, ratio: battles.length ? wins / battles.length : 0 };
   });
 
   readonly teamTypeCoverage = computed(() => {
@@ -70,13 +73,15 @@ export class AppSignalsService {
   }
 
   /**
-   * Sets the globally selected Pokémon for charts and detail panel.
+   * Sets the globally selected Pokémon for charts and optional detail panel.
    *
    * @param pokemon - Selected Pokémon or null
+   * @param options - When openPanel is false, only updates charts (table stays clickable)
    */
-  selectPokemon(pokemon: Pokemon | null): void {
+  selectPokemon(pokemon: Pokemon | null, options?: { openPanel?: boolean }): void {
     this.selectedPokemon.set(pokemon);
-    this.detailPanelOpen.set(!!pokemon);
+    const openPanel = options?.openPanel ?? !!pokemon;
+    this.detailPanelOpen.set(!!pokemon && openPanel);
   }
 
   /**

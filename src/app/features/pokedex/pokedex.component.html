@@ -1,68 +1,188 @@
-<section class="pokedex-page">
+<section class="page pokedex-page">
   <header class="page-header">
     <div>
+      <span class="page-header__eyebrow">Explore</span>
       <h2>Pokédex</h2>
-      <p>Browse, filter, and add Pokémon to your team.</p>
+      <p>Click a row to update the radar chart. Use Details for the full entry panel.</p>
     </div>
-    <div class="filters">
-      <input placeholder="Search name…" (input)="onSearch($any($event.target).value)" />
-      <select (change)="onTypeFilter($any($event.target).value)">
-        @for (t of typeOptions; track t) {
-          <option [value]="t">{{ t || 'All types' }}</option>
-        }
-      </select>
-      <label>
-        Highlight type
-        <select [value]="ui.highlightType()" (change)="ui.highlightType.set($any($event.target).value)">
-          @for (t of typeOptions.slice(1); track t) {
-            <option [value]="t">{{ t }}</option>
-          }
-        </select>
-      </label>
-      <label>
-        Min BST
-        <input type="range" min="180" max="700" [value]="store.snapshot().totalMin" (input)="onTotalRange(+$any($event.target).value, store.snapshot().totalMax)" />
-      </label>
-      <button type="button" class="primary" (click)="addSelectedToTeam()">Add to Team</button>
+    <div class="page-header__actions">
+      <button type="button" class="btn btn--primary" (click)="addSelectedToTeam()">
+        Add selected to team
+      </button>
     </div>
   </header>
 
-  <div class="table-head">
-    <span></span>
-    <button type="button" (click)="sortBy('name')">Name</button>
-    <span>Types</span>
-    <button type="button" (click)="sortBy('stats')">HP</button>
-    <button type="button" (click)="sortBy('total')">Total</button>
+  <div class="pokedex-layout">
+    <div class="pokedex-main">
+      <div class="toolbar">
+        <label class="field" style="min-width: 160px">
+          <span class="field__label">Search</span>
+          <input class="input" placeholder="Name…" (input)="onSearch($any($event.target).value)" />
+        </label>
+        <label class="field" style="min-width: 130px">
+          <span class="field__label">Type</span>
+          <select class="select" (change)="onTypeFilter($any($event.target).value)">
+            @for (t of typeOptions; track t) {
+              <option [value]="t">{{ t || 'All types' }}</option>
+            }
+          </select>
+        </label>
+        <label class="field" style="min-width: 130px">
+          <span class="field__label">Highlight</span>
+          <select
+            class="select"
+            [value]="ui.highlightType()"
+            (change)="ui.highlightType.set($any($event.target).value)"
+          >
+            @for (t of typeOptions.slice(1); track t) {
+              <option [value]="t">{{ t }}</option>
+            }
+          </select>
+        </label>
+        <label class="field" style="min-width: 140px">
+          <span class="field__label">Min BST {{ store.snapshot().totalMin }}</span>
+          <input
+            type="range"
+            min="180"
+            max="700"
+            [value]="store.snapshot().totalMin"
+            (input)="onTotalRange(+$any($event.target).value, store.snapshot().totalMax)"
+          />
+        </label>
+      </div>
+
+      <div class="table-card">
+        <div class="table-scroll">
+          <table class="data-table dex-table">
+            <thead>
+              <tr>
+                <th scope="col"></th>
+                <th scope="col"><button type="button" class="sort-btn" (click)="sortBy('name')">Name</button></th>
+                <th scope="col">Types</th>
+                <th scope="col"><button type="button" class="sort-btn" (click)="sortByStat('hp')">HP</button></th>
+                <th scope="col"><button type="button" class="sort-btn" (click)="sortByStat('attack')">Atk</button></th>
+                <th scope="col"><button type="button" class="sort-btn" (click)="sortByStat('defense')">Def</button></th>
+                <th scope="col"><button type="button" class="sort-btn" (click)="sortByStat('special-attack')">SpA</button></th>
+                <th scope="col"><button type="button" class="sort-btn" (click)="sortByStat('special-defense')">SpD</button></th>
+                <th scope="col"><button type="button" class="sort-btn" (click)="sortByStat('speed')">Spe</button></th>
+                <th scope="col"><button type="button" class="sort-btn" (click)="sortBy('total')">Total</button></th>
+                <th scope="col"></th>
+              </tr>
+            </thead>
+            <tbody>
+              @if (loading() && !list().length) {
+                @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {
+                  <tr class="skeleton-row"><td colspan="11" class="shimmer"></td></tr>
+                }
+              } @else {
+                @for (p of list(); track trackById($index, p)) {
+                  <tr
+                    class="dex-row"
+                    [class.is-chart-selected]="ui.selectedPokemon()?.id === p.id"
+                    [appTypeHighlight]="ui.highlightType()"
+                    [pokemonTypes]="p.types"
+                    (click)="selectForCharts(p)"
+                  >
+                    <td class="cell-sprite">
+                      <input
+                        type="checkbox"
+                        [checked]="store.snapshot().selectedIds.includes(p.id)"
+                        (click)="$event.stopPropagation(); store.toggleSelected(p.id)"
+                        [attr.aria-label]="'Select ' + p.name"
+                      />
+                      <img [src]="p.sprite" [alt]="p.name" class="sprite" loading="lazy" />
+                    </td>
+                    <td class="name capitalize">{{ p.name }}</td>
+                    <td class="types">
+                      @for (t of p.types; track t) {
+                        <app-type-badge [type]="t" />
+                      }
+                    </td>
+                    <td>{{ p.stats.hp }}</td>
+                    <td>{{ p.stats.attack }}</td>
+                    <td>{{ p.stats.defense }}</td>
+                    <td>{{ p.stats['special-attack'] }}</td>
+                    <td>{{ p.stats['special-defense'] }}</td>
+                    <td>{{ p.stats.speed }}</td>
+                    <td class="bst-cell">{{ p.total }}</td>
+                    <td>
+                      <button
+                        type="button"
+                        class="btn btn--ghost btn--icon details-btn"
+                        title="Full details"
+                        (click)="$event.stopPropagation(); openDetailPanel(p)"
+                      >
+                        ↗
+                      </button>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="11" class="empty-cell">No Pokémon match your filters.</td>
+                  </tr>
+                }
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <footer class="pagination-bar">
+        <label class="field" style="flex-direction: row; align-items: center; gap: 0.5rem">
+          <span class="field__label" style="margin: 0">Per page</span>
+          <select
+            class="select"
+            style="width: auto"
+            [ngModel]="pagination().pageSize"
+            (ngModelChange)="onPageSizeChange($event)"
+          >
+            @for (size of pageSizes; track size) {
+              <option [ngValue]="size">{{ size }}</option>
+            }
+          </select>
+        </label>
+
+        <span class="range">{{ pagination().from }}–{{ pagination().to }} of {{ pagination().total }}</span>
+
+        <nav class="page-actions" aria-label="Pokédex pagination">
+          <button type="button" class="btn btn--secondary" [disabled]="pagination().pageIndex === 0" (click)="prevPage()">
+            ‹ Prev
+          </button>
+          <ol class="page-list">
+            @for (item of pageControls(); track trackPageControl($index, item)) {
+              <li>
+                @if (item.type === 'page') {
+                  <button
+                    type="button"
+                    class="btn btn--secondary page-btn"
+                    [class.is-active]="item.index === pagination().pageIndex"
+                    [attr.aria-current]="item.index === pagination().pageIndex ? 'page' : null"
+                    (click)="goToPage(item.index)"
+                  >
+                    {{ item.label }}
+                  </button>
+                } @else {
+                  <span class="page-ellipsis" aria-hidden="true">…</span>
+                }
+              </li>
+            }
+          </ol>
+          <button
+            type="button"
+            class="btn btn--secondary"
+            [disabled]="pagination().pageIndex >= pagination().totalPages - 1"
+            (click)="nextPage()"
+          >
+            Next ›
+          </button>
+        </nav>
+      </footer>
+    </div>
+
+    <aside class="pokedex-insights" aria-label="Charts and insights">
+      <app-pokedex-charts />
+    </aside>
   </div>
-
-  @if (loadingMore() && !list().length) {
-    <div class="skeleton-grid">
-      @for (i of [1, 2, 3, 4, 5, 6]; track i) {
-        <div class="skeleton-card shimmer"></div>
-      }
-    </div>
-  }
-
-  <cdk-virtual-scroll-viewport itemSize="64" class="viewport" (scrolledIndexChange)="loadMore()">
-    <div
-      *cdkVirtualFor="let p of list(); trackBy: trackById"
-      class="row stagger"
-      [appTypeHighlight]="ui.highlightType()"
-      [pokemonTypes]="p.types"
-      (click)="openDetail(p)"
-    >
-      <input type="checkbox" [checked]="store.snapshot().selectedIds.includes(p.id)" (click)="$event.stopPropagation(); store.toggleSelected(p.id)" />
-      <img [src]="p.sprite" [alt]="p.name" class="sprite bounce" />
-      <span class="name">{{ p.name }}</span>
-      <span class="types">
-        @for (t of p.types; track t) {
-          <app-type-badge [type]="t" />
-        }
-      </span>
-      <span>{{ p.stats.hp }}</span>
-      <span>{{ p.total }}</span>
-    </div>
-  </cdk-virtual-scroll-viewport>
 </section>
 
 @if (ui.detailPanelOpen()) {

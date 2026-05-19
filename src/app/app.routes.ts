@@ -24,11 +24,6 @@ export const routes: Routes = [
           import('./features/battles/battles.component').then((m) => m.BattlesComponent),
       },
       {
-        path: 'dashboard',
-        loadComponent: () =>
-          import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
-      },
-      {
         path: 'profile',
         loadComponent: () =>
           import('./features/profile/profile.component').then((m) => m.ProfileComponent),

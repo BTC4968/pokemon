@@ -26,7 +26,7 @@ export const GET_POKEMON_LIST = gql`
   }
 `;
 
-/** Single Pokémon with stats, types, sprites, and moves. */
+/** Single Pokémon with stats, abilities, moves, species, and evolution chain. */
 export const GET_POKEMON_BY_ID = gql`
   query GetPokemonById($id: Int!) {
     pokemon_v2_pokemon_by_pk(id: $id) {
@@ -34,6 +34,7 @@ export const GET_POKEMON_BY_ID = gql`
       name
       height
       weight
+      base_experience
       pokemon_v2_pokemontypes {
         pokemon_v2_type {
           name
@@ -48,9 +49,31 @@ export const GET_POKEMON_BY_ID = gql`
       pokemon_v2_pokemonsprites {
         sprites
       }
-      pokemon_v2_pokemonmoves(limit: 12) {
+      pokemon_v2_pokemonmoves(limit: 24, order_by: { move_id: asc }) {
+        level
         pokemon_v2_move {
           name
+        }
+      }
+      pokemon_v2_pokemonabilities {
+        is_hidden
+        pokemon_v2_ability {
+          name
+          pokemon_v2_abilityeffecttexts(where: { language_id: { _eq: 9 } }, limit: 1) {
+            short_effect
+            effect
+          }
+        }
+      }
+      pokemon_v2_pokemonspecy {
+        capture_rate
+        pokemon_v2_pokemonspeciesflavortexts(where: { language_id: { _eq: 9 } }, limit: 1) {
+          flavor_text
+        }
+        pokemon_v2_evolutionchain {
+          pokemon_v2_pokemonspecies(order_by: { order: asc }) {
+            name
+          }
         }
       }
     }

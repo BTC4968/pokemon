@@ -1,9 +1,17 @@
-@if (pokemon(); as p) {
+@if (display(); as p) {
   <aside class="panel open">
     <header>
       <h2>#{{ p.id }} {{ p.name }}</h2>
-      <button type="button" (click)="close()">×</button>
+      <button type="button" class="btn btn--ghost btn--icon" aria-label="Close panel" (click)="close()">×</button>
     </header>
+
+    @if (loading() && !detail()) {
+      <div class="loading-banner shimmer">Loading full Pokédex entry…</div>
+    }
+
+    @if (error()) {
+      <p class="error-msg">{{ error() }}</p>
+    }
 
     <img [src]="p.sprite" [alt]="p.name" class="artwork bounce" />
 
@@ -13,7 +21,95 @@
       }
     </div>
 
-    <section class="video-block">
+    <section class="profile-grid">
+      <div>
+        <span class="label">Height</span>
+        <strong>{{ formatHeight(p.height) }}</strong>
+      </div>
+      <div>
+        <span class="label">Weight</span>
+        <strong>{{ formatWeight(p.weight) }}</strong>
+      </div>
+      <div>
+        <span class="label">Base EXP</span>
+        <strong>{{ detail()?.baseExperience || '—' }}</strong>
+      </div>
+      <div>
+        <span class="label">Capture rate</span>
+        <strong>{{ detail()?.captureRate || '—' }}</strong>
+      </div>
+      <div>
+        <span class="label">BST</span>
+        <strong class="bst">{{ p.total }}</strong>
+      </div>
+    </section>
+
+    @if (detail()?.flavorText) {
+      <section class="card">
+        <h3>Description</h3>
+        <p class="flavor">{{ detail()!.flavorText }}</p>
+      </section>
+    }
+
+    <section class="card">
+      <h3>Base stats</h3>
+      <ul class="stat-bars">
+        @for (row of statRows(); track row.key) {
+          <li>
+            <span class="stat-label">{{ row.label }}</span>
+            <div class="bar-track">
+              <div class="bar-fill" [style.width.%]="(row.value / maxStat()) * 100"></div>
+            </div>
+            <span class="stat-val">{{ row.value }}</span>
+          </li>
+        }
+      </ul>
+    </section>
+
+    @if (detail()?.abilities?.length) {
+      <section class="card">
+        <h3>Abilities</h3>
+        @for (a of detail()!.abilities; track a.name) {
+          <article class="ability">
+            <header>
+              <strong>{{ a.name }}</strong>
+              @if (a.isHidden) {
+                <span class="tag">Hidden</span>
+              }
+            </header>
+            <p>{{ a.shortEffect || a.effect || 'No description available.' }}</p>
+          </article>
+        }
+      </section>
+    }
+
+    @if (detail()?.moves?.length) {
+      <section class="card">
+        <h3>Moves ({{ detail()!.moves.length }})</h3>
+        <div class="move-chips">
+          @for (move of detail()!.moves; track move) {
+            <span class="move-chip">{{ move }}</span>
+          }
+        </div>
+      </section>
+    }
+
+    @if (detail()?.evolutionLine?.length) {
+      <section class="card">
+        <h3>Evolution line</h3>
+        <div class="evo-line">
+          @for (name of detail()!.evolutionLine; track name; let last = $last) {
+            <span class="evo-name" [class.current]="name === p.name">{{ name }}</span>
+            @if (!last) {
+              <span class="evo-arrow">→</span>
+            }
+          }
+        </div>
+      </section>
+    }
+
+    <section class="video-block card">
+      <h3>Video</h3>
       @if (hasMappedVideo() && videoUrl()) {
         <div class="video-wrap" [class.playing]="videoPlaying">
           <iframe [src]="videoUrl()" title="Pokémon video" allowfullscreen></iframe>
@@ -30,12 +126,10 @@
       }
     </section>
 
-    <section class="cry">
-      <button type="button" (click)="audioRef.play(); audioPlaying = true">
-        Play cry
-      </button>
-      <audio #audioRef [src]="cryUrl()" (ended)="audioPlaying = false"></audio>
+    <section class="cry card">
+      <h3>Cry</h3>
+      <button type="button" class="btn btn--primary" (click)="audioRef.play()">Play cry</button>
+      <audio #audioRef [src]="cryUrl()"></audio>
     </section>
-
   </aside>
 }

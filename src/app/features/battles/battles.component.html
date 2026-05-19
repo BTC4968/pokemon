@@ -1,55 +1,133 @@
-<section class="battles-page">
-  <header>
-    <h2>Battle Log</h2>
-    <p>Win rate: {{ (ui.winLossRatio().ratio * 100) | number: '1.0-0' }}%</p>
+<section class="page battles-page">
+  <header class="page-header">
+    <div>
+      <span class="page-header__eyebrow">Combat</span>
+      <h2>Battle Log</h2>
+      <p>Record match results and review your battle history for the active trainer.</p>
+    </div>
   </header>
 
-  <div class="grid">
-    <div class="card">
-      <h3>Log Battle</h3>
-      <form [formGroup]="logForm" (ngSubmit)="logBattle()">
-        <input formControlName="opponent_name" placeholder="Opponent name" />
-        <input type="number" formControlName="team_id" placeholder="Team id" />
-        <select formControlName="result">
-          <option value="win">Win</option>
-          <option value="loss">Loss</option>
-        </select>
-        <input type="number" formControlName="score_trainer" />
-        <input type="number" formControlName="score_opponent" />
-        <button type="submit">Log result</button>
-      </form>
-    </div>
-
-    <div class="card feed">
-      <h3>Live feed (polled)</h3>
-      <p class="hint">Polling every 5s — json-graphql-server has no WebSocket transport.</p>
-      @for (entry of liveFeed(); track entry.id) {
-        <article [class]="entry.severity">
-          <time>{{ entry.timestamp | date: 'short' }}</time>
-          <p>{{ entry.message }}</p>
-        </article>
-      }
-    </div>
+  <div class="stats-row">
+    <article class="stat-card">
+      <span class="stat-label">Win rate</span>
+      <span class="stat-value success">{{ winRatePercent() | number: '1.0-0' }}%</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">Wins</span>
+      <span class="stat-value accent">{{ battleStats().wins }}</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">Losses</span>
+      <span class="stat-value danger">{{ battleStats().losses }}</span>
+    </article>
+    <article class="stat-card">
+      <span class="stat-label">Total battles</span>
+      <span class="stat-value">{{ battleStats().total }}</span>
+    </article>
   </div>
 
-  <table>
-    <thead>
-      <tr>
-        <th>Date</th>
-        <th>Opponent</th>
-        <th>Result</th>
-        <th>Score</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for (b of battles(); track b.id) {
-        <tr>
-          <td>{{ b.date }}</td>
-          <td>{{ b.opponent_name }}</td>
-          <td [class.win]="b.result === 'win'">{{ b.result }}</td>
-          <td>{{ b.score_trainer }} - {{ b.score_opponent }}</td>
-        </tr>
-      }
-    </tbody>
-  </table>
+  <div class="battles-grid">
+    <article class="card">
+      <h3 class="card__title">Log a battle</h3>
+      <p class="card__subtitle">Results are saved to the mock GraphQL API.</p>
+      <form [formGroup]="logForm" (ngSubmit)="logBattle()" class="log-form">
+        <label class="field">
+          <span class="field__label">Opponent</span>
+          <input class="input" formControlName="opponent_name" placeholder="Trainer or gym name" />
+          @if (logForm.get('opponent_name')?.touched && logForm.get('opponent_name')?.invalid) {
+            <span class="field__error">Opponent name is required</span>
+          }
+        </label>
+
+        <label class="field">
+          <span class="field__label">Your team</span>
+          <select class="select" formControlName="team_id">
+            @if (!teams().length) {
+              <option [value]="0" disabled>No teams — create one in Teams</option>
+            }
+            @for (team of teams(); track team.id) {
+              <option [value]="team.id">{{ team.name }}</option>
+            }
+          </select>
+        </label>
+
+        <div class="form-grid form-grid--2">
+          <label class="field">
+            <span class="field__label">Result</span>
+            <select class="select" formControlName="result">
+              <option value="win">Win</option>
+              <option value="loss">Loss</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field__label">Your score</span>
+            <input class="input" type="number" formControlName="score_trainer" min="0" />
+          </label>
+          <label class="field">
+            <span class="field__label">Opponent score</span>
+            <input class="input" type="number" formControlName="score_opponent" min="0" />
+          </label>
+        </div>
+
+        <button type="submit" class="btn btn--primary" [disabled]="!teams().length">Log result</button>
+      </form>
+    </article>
+
+    <article class="card feed-card">
+      <h3 class="card__title">Live feed</h3>
+      <p class="card__subtitle">Polled every 5s from the mock API.</p>
+      <div class="feed-list">
+        @for (entry of liveFeed(); track entry.id) {
+          <article class="feed-item" [class]="entry.severity">
+            <time>{{ entry.timestamp | date: 'short' }}</time>
+            <p>{{ entry.message }}</p>
+          </article>
+        } @empty {
+          <p class="feed-empty">No live events yet.</p>
+        }
+      </div>
+    </article>
+  </div>
+
+  <article class="card table-section">
+    <h3 class="card__title">Battle history</h3>
+    @if (battles().length) {
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Opponent</th>
+              <th scope="col">Result</th>
+              <th scope="col">Score</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (b of battles(); track b.id) {
+              <tr>
+                <td>{{ b.date }}</td>
+                <td>{{ b.opponent_name }}</td>
+                <td>
+                  <span
+                    class="pill"
+                    [class.pill--success]="b.result === 'win'"
+                    [class.pill--danger]="b.result === 'loss'"
+                  >
+                    {{ b.result }}
+                  </span>
+                </td>
+                <td>{{ b.score_trainer }} – {{ b.score_opponent }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else {
+      <div class="empty-state" style="margin-top: var(--space-4)">
+        <div class="empty-state__icon" aria-hidden="true">⚔️</div>
+        <h3>No battles logged</h3>
+        <p>Log your first match using the form above.</p>
+      </div>
+    }
+  </article>
 </section>

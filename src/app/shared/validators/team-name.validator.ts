@@ -7,12 +7,12 @@ import { Team } from '../../core/models/trainer.model';
  * Async validator ensuring team names are unique for the active trainer.
  *
  * @param teamsFactory - Function returning current teams list
- * @param editingId - Optional team id to exclude when editing
+ * @param editingIdFactory - Optional team id to exclude when editing
  * @returns AsyncValidatorFn
  */
 export function uniqueTeamNameValidator(
   teamsFactory: () => Team[],
-  editingId?: number,
+  editingIdFactory?: () => number | undefined,
 ): AsyncValidatorFn {
   return (control: AbstractControl): Observable<{ teamNameTaken: boolean } | null> => {
     const value = (control.value as string)?.trim();
@@ -21,6 +21,7 @@ export function uniqueTeamNameValidator(
     }
     return timer(400).pipe(
       switchMap(() => {
+        const editingId = editingIdFactory?.();
         const taken = teamsFactory().some(
           (t) => t.name.toLowerCase() === value.toLowerCase() && t.id !== editingId,
         );

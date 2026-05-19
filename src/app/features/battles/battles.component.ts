@@ -1,8 +1,8 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { toSignal } from '@angular/core/rxjs-interop';
-import { map } from 'rxjs';
+import { toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { combineLatest, map } from 'rxjs';
 import { AppSignalsService } from '../../core/services/app-signals.service';
 import { TrainerGraphqlService } from '../../core/services/trainer-graphql.service';
 import { TrainerStore } from '../../state/trainer.store';
@@ -27,7 +27,22 @@ export class BattlesComponent implements OnInit {
   private readonly toast = inject(ToastService);
 
   readonly battles = toSignal(
-    this.store.getState$().pipe(map((s) => s.battles)),
+    combineLatest([
+      this.store.getState$().pipe(map((s) => s.battles)),
+      toObservable(this.ui.currentTrainerId),
+    ]).pipe(
+      map(([battles, trainerId]) => battles.filter((b) => Number(b.trainer_id) === Number(trainerId))),
+    ),
+    { initialValue: [] },
+  );
+
+  readonly teams = toSignal(
+    combineLatest([
+      this.store.getState$().pipe(map((s) => s.teams)),
+      toObservable(this.ui.currentTrainerId),
+    ]).pipe(
+      map(([teams, trainerId]) => teams.filter((t) => Number(t.trainer_id) === Number(trainerId))),
+    ),
     { initialValue: [] },
   );
 
@@ -36,9 +51,22 @@ export class BattlesComponent implements OnInit {
     { initialValue: [] },
   );
 
+  /** Win/loss stats for the active trainer only. */
+  readonly battleStats = computed(() => {
+    const list = this.battles();
+    const wins = list.filter((b) => String(b.result).toLowerCase() === 'win').length;
+    const losses = list.length - wins;
+    return {
+      wins,
+      losses,
+      total: list.length,
+      ratio: list.length ? wins / list.length : 0,
+    };
+  });
+
   readonly logForm = this.fb.group({
     opponent_name: ['', Validators.required],
-    team_id: [1, Validators.required],
+    team_id: [0, [Validators.required, Validators.min(1)]],
     result: ['win', Validators.required],
     score_trainer: [3, [Validators.required, Validators.min(0)]],
     score_opponent: [1, [Validators.required, Validators.min(0)]],
@@ -49,6 +77,19 @@ export class BattlesComponent implements OnInit {
    */
   ngOnInit(): void {
     this.ui.activeTab.set('battles');
+    const firstTeam = this.teams()[0];
+    if (firstTeam) {
+      this.logForm.patchValue({ team_id: firstTeam.id });
+    }
+  }
+
+  /**
+   * Win rate as a percentage for the stat card.
+   *
+   * @returns Percentage 0–100
+   */
+  winRatePercent(): number {
+    return this.battleStats().ratio * 100;
   }
 
   /**
@@ -73,9 +114,10 @@ export class BattlesComponent implements OnInit {
       .subscribe({
         next: () => {
           this.toast.show('Battle logged!', 'success');
+          const teamId = this.teams()[0]?.id ?? 0;
           this.logForm.reset({
             opponent_name: '',
-            team_id: 1,
+            team_id: teamId,
             result: 'win',
             score_trainer: 3,
             score_opponent: 1,

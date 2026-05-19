@@ -1,0 +1,50 @@
+<div class="charts-stack">
+  <article class="card chart-card chart-card--radar">
+    <h3 class="card__title">Base stats radar</h3>
+    @if (radarPokemon(); as p) {
+      <p class="chart-subtitle capitalize">{{ p.name }}</p>
+      <div class="chart-canvas chart-canvas--radar">
+        <canvas baseChart [data]="radarData()" [options]="radarOptions" type="radar"></canvas>
+      </div>
+    } @else {
+      <div class="chart-empty chart-empty--radar">
+        <span aria-hidden="true">📊</span>
+        <p>Click a row in the table to preview stats here.</p>
+      </div>
+    }
+  </article>
+
+  <article class="card chart-card">
+    <h3 class="card__title">Battles per month</h3>
+    <p class="chart-subtitle muted">Active trainer</p>
+    @if (monthly().length) {
+      <div class="chart-canvas chart-canvas--short">
+        <canvas baseChart [data]="barData()" [options]="barOptions" type="bar"></canvas>
+      </div>
+    } @else {
+      <div class="chart-empty chart-empty--compact">
+        <p>Log battles to see trends.</p>
+      </div>
+    }
+  </article>
+
+  <article class="card chart-card chart-card--types">
+    <h3 class="card__title">Team types</h3>
+    @if (hasTeamCoverage()) {
+      <p class="chart-subtitle muted">
+        @if (chartTeam(); as team) {
+          {{ team.name }}
+        } @else {
+          Builder draft
+        }
+      </p>
+      <div class="chart-canvas chart-canvas--doughnut">
+        <canvas baseChart [data]="doughnutData()" [options]="doughnutOptions" type="doughnut"></canvas>
+      </div>
+    } @else {
+      <div class="chart-empty chart-empty--compact">
+        <p>Add a team on the Teams page.</p>
+      </div>
+    }
+  </article>
+</div>

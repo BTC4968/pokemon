@@ -1,9 +1,9 @@
 import { gql } from 'apollo-angular';
 
-/** All trainers from the mock server. */
+/** All trainers from the mock server (json-graphql-server uses allTrainers). */
 export const GET_TRAINERS = gql`
   query GetTrainers {
-    trainers {
+    allTrainers {
       id
       name
       badge_count
@@ -14,10 +14,10 @@ export const GET_TRAINERS = gql`
   }
 `;
 
-/** Teams filtered by trainer id. */
+/** All teams (filtered client-side by trainer id). */
 export const GET_TEAMS = gql`
-  query GetTeams($trainerId: Int) {
-    teams(filter: { trainer_id: $trainerId }) {
+  query GetTeams {
+    allTeams {
       id
       trainer_id
       name
@@ -27,10 +27,10 @@ export const GET_TEAMS = gql`
   }
 `;
 
-/** Battles for a trainer. */
+/** All battles (filtered client-side by trainer id). */
 export const GET_BATTLES = gql`
-  query GetBattles($trainerId: Int) {
-    battles(filter: { trainer_id: $trainerId }) {
+  query GetBattles {
+    allBattles {
       id
       trainer_id
       opponent_name
@@ -46,7 +46,7 @@ export const GET_BATTLES = gql`
 /** Full battle log for polling subscription simulation. */
 export const GET_BATTLE_LOG = gql`
   query GetBattleLog {
-    battle_log {
+    allBattleLogs {
       id
       battle_id
       timestamp
@@ -56,10 +56,20 @@ export const GET_BATTLE_LOG = gql`
   }
 `;
 
-/** Create a new team. */
+/** Create a new team (json-graphql-server uses flat mutation args). */
 export const CREATE_TEAM = gql`
-  mutation CreateTeam($trainer_id: Int!, $name: String!, $pokemon_ids: [Int]) {
-    createTeam(team: { trainer_id: $trainer_id, name: $name, pokemon_ids: $pokemon_ids }) {
+  mutation CreateTeam(
+    $trainer_id: ID!
+    $name: String!
+    $pokemon_ids: [Int]!
+    $created_at: String!
+  ) {
+    createTeam(
+      trainer_id: $trainer_id
+      name: $name
+      pokemon_ids: $pokemon_ids
+      created_at: $created_at
+    ) {
       id
       trainer_id
       name
@@ -71,8 +81,8 @@ export const CREATE_TEAM = gql`
 
 /** Update an existing team. */
 export const UPDATE_TEAM = gql`
-  mutation UpdateTeam($id: Int!, $name: String!, $pokemon_ids: [Int]) {
-    updateTeam(id: $id, team: { name: $name, pokemon_ids: $pokemon_ids }) {
+  mutation UpdateTeam($id: ID!, $name: String!, $pokemon_ids: [Int]!) {
+    updateTeam(id: $id, name: $name, pokemon_ids: $pokemon_ids) {
       id
       trainer_id
       name
@@ -84,7 +94,7 @@ export const UPDATE_TEAM = gql`
 
 /** Delete a team by id. */
 export const DELETE_TEAM = gql`
-  mutation DeleteTeam($id: Int!) {
+  mutation DeleteTeam($id: ID!) {
     deleteTeam(id: $id) {
       id
     }
@@ -94,24 +104,22 @@ export const DELETE_TEAM = gql`
 /** Log a new battle result. */
 export const CREATE_BATTLE = gql`
   mutation CreateBattle(
-    $trainer_id: Int!
+    $trainer_id: ID!
     $opponent_name: String!
-    $team_id: Int!
+    $team_id: ID!
     $result: String!
     $date: String!
     $score_trainer: Int!
     $score_opponent: Int!
   ) {
     createBattle(
-      battle: {
-        trainer_id: $trainer_id
-        opponent_name: $opponent_name
-        team_id: $team_id
-        result: $result
-        date: $date
-        score_trainer: $score_trainer
-        score_opponent: $score_opponent
-      }
+      trainer_id: $trainer_id
+      opponent_name: $opponent_name
+      team_id: $team_id
+      result: $result
+      date: $date
+      score_trainer: $score_trainer
+      score_opponent: $score_opponent
     ) {
       id
       trainer_id
@@ -127,8 +135,20 @@ export const CREATE_BATTLE = gql`
 
 /** Update trainer profile fields. */
 export const UPDATE_TRAINER = gql`
-  mutation UpdateTrainer($id: Int!, $name: String, $badge_count: Int, $rank: String, $region: String) {
-    updateTrainer(id: $id, trainer: { name: $name, badge_count: $badge_count, rank: $rank, region: $region }) {
+  mutation UpdateTrainer(
+    $id: ID!
+    $name: String
+    $badge_count: Int
+    $rank: String
+    $region: String
+  ) {
+    updateTrainer(
+      id: $id
+      name: $name
+      badge_count: $badge_count
+      rank: $rank
+      region: $region
+    ) {
       id
       name
       badge_count

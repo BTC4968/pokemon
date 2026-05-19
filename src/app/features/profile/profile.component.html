@@ -1,21 +1,127 @@
-<section class="profile-page">
-  @if (activeTrainer(); as trainer) {
-    <header class="hero">
-      @if (trainer.avatar_url) {
-        <img [src]="trainer.avatar_url" [alt]="trainer.name" />
-      }
-      <div>
-        <h2>{{ trainer.name }}</h2>
-        <p>{{ trainer.rank }} · {{ trainer.region }}</p>
-      </div>
-    </header>
-  }
+<section class="page profile-page">
+  <header class="page-header">
+    <div>
+      <span class="page-header__eyebrow">Trainer</span>
+      <h2>Profile</h2>
+      <p>Manage the trainer selected in the sidebar. Changes sync to the local mock API.</p>
+    </div>
+  </header>
 
-  <form [formGroup]="form" (ngSubmit)="save()" class="profile-form">
-    <label>Name <input formControlName="name" /></label>
-    <label>Region <input formControlName="region" /></label>
-    <label>Badges <input type="number" formControlName="badge_count" /></label>
-    <label>Rank <input formControlName="rank" /></label>
-    <button type="submit">Save profile</button>
-  </form>
+  @if (activeTrainer(); as trainer) {
+    <div class="profile-layout">
+      <div class="profile-aside">
+        <article class="card profile-hero">
+          <div class="hero-top">
+            @if (trainer.avatar_url) {
+              <img class="avatar" [src]="trainer.avatar_url" [alt]="trainer.name" />
+            } @else {
+              <div class="avatar avatar--placeholder" aria-hidden="true">
+                {{ trainer.name.charAt(0) }}
+              </div>
+            }
+            <div class="hero-meta">
+              <h3>{{ trainer.name }}</h3>
+              <p class="hero-rank">{{ trainer.rank }}</p>
+              <p class="hero-region">{{ trainer.region }}</p>
+            </div>
+          </div>
+
+          <div class="hero-tags">
+            <span class="pill pill--accent">{{ trainer.badge_count }} badges</span>
+            <span class="pill">{{ teamCount() }} {{ teamCount() === 1 ? 'team' : 'teams' }}</span>
+          </div>
+        </article>
+
+        <div class="stats-row">
+          <article class="stat-card">
+            <span class="stat-label">Win rate</span>
+            <span class="stat-value success">{{ winRatePercent() | number: '1.0-0' }}%</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Record</span>
+            <span class="stat-value accent">{{ battleStats().wins }}W – {{ battleStats().losses }}L</span>
+          </article>
+        </div>
+      </div>
+
+      <article class="card profile-form-card">
+        <header class="form-card-head">
+          <div>
+            <h3 class="card__title">Edit profile</h3>
+            <p class="card__subtitle">Trainer ID {{ trainer.id }} · unsaved changes stay until you save</p>
+          </div>
+        </header>
+
+        <form [formGroup]="form" (ngSubmit)="save()" class="profile-form">
+          <div class="profile-fields">
+            <label class="field">
+              <span class="field__label">Display name</span>
+              <input class="input" formControlName="name" placeholder="e.g. Ash Ketchum" autocomplete="name" />
+              @if (form.get('name')?.touched && form.get('name')?.hasError('required')) {
+                <span class="field__error">Name is required</span>
+              }
+              @if (form.get('name')?.hasError('minlength')) {
+                <span class="field__error">At least 2 characters</span>
+              }
+            </label>
+
+            <label class="field">
+              <span class="field__label">Home region</span>
+              <input class="input" formControlName="region" placeholder="e.g. Kanto" />
+              @if (form.get('region')?.touched && form.get('region')?.invalid) {
+                <span class="field__error">Region is required</span>
+              }
+            </label>
+
+            <label class="field">
+              <span class="field__label">Gym badges</span>
+              <input
+                class="input"
+                type="number"
+                formControlName="badge_count"
+                min="0"
+                max="99"
+                placeholder="0"
+              />
+              @if (form.get('badge_count')?.touched && form.get('badge_count')?.invalid) {
+                <span class="field__error">Enter a value from 0 to 99</span>
+              }
+            </label>
+
+            <label class="field">
+              <span class="field__label">Rank / title</span>
+              <input class="input" formControlName="rank" placeholder="e.g. Champion" />
+              @if (form.get('rank')?.touched && form.get('rank')?.invalid) {
+                <span class="field__error">Rank is required</span>
+              }
+            </label>
+          </div>
+
+          <footer class="form-actions">
+            <button
+              type="button"
+              class="btn btn--ghost"
+              [disabled]="!form.dirty || saving()"
+              (click)="resetForm()"
+            >
+              Reset
+            </button>
+            <button
+              type="submit"
+              class="btn btn--primary"
+              [disabled]="form.invalid || !form.dirty || saving()"
+            >
+              {{ saving() ? 'Saving…' : 'Save profile' }}
+            </button>
+          </footer>
+        </form>
+      </article>
+    </div>
+  } @else {
+    <div class="empty-state">
+      <div class="empty-state__icon" aria-hidden="true">👤</div>
+      <h3>No trainer selected</h3>
+      <p>Choose a trainer from the sidebar to view and edit their profile.</p>
+    </div>
+  }
 </section>

@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Apollo, gql } from 'apollo-angular';
 import { catchError, map, retry, throwError, timer } from 'rxjs';
-import { Pokemon, TypeEfficacy } from '../models/pokemon.model';
+import { Pokemon, PokemonDetail, TypeEfficacy } from '../models/pokemon.model';
 import {
   GET_ABILITIES,
   GET_POKEMON_BY_ID,
@@ -9,7 +9,11 @@ import {
   GET_TYPES,
   SEARCH_POKEMON,
 } from '../graphql/pokemon.queries';
-import { mapAbilitiesFromApi, mapPokemonFromApi } from '../utils/pokemon.mapper';
+import {
+  mapAbilitiesFromApi,
+  mapPokemonDetailFromApi,
+  mapPokemonFromApi,
+} from '../utils/pokemon.mapper';
 
 /**
  * GraphQL client for the public PokéAPI endpoint.
@@ -42,16 +46,17 @@ export class PokemonGraphqlService {
   }
 
   /**
-   * Loads a single Pokémon with moves by id.
+   * Loads full single-Pokémon data for the detail side panel.
    *
    * @param id - Pokémon id
-   * @returns Observable Pokemon detail
+   * @returns Observable PokemonDetail
    */
-  fetchPokemonById(id: number) {
+  fetchPokemonDetail(id: number) {
     return this.apollo
       .query<{ pokemon_v2_pokemon_by_pk: Record<string, unknown> }>({
         query: GET_POKEMON_BY_ID,
         variables: { id },
+        fetchPolicy: 'network-only',
       })
       .pipe(
         retry({ count: 3, delay: () => timer(800) }),
@@ -60,14 +65,21 @@ export class PokemonGraphqlService {
           if (!raw) {
             throw new Error('Pokémon not found');
           }
-          const pokemon = mapPokemonFromApi(raw);
-          const moves =
-            ((raw['pokemon_v2_pokemonmoves'] as Array<Record<string, unknown>>) ?? [])
-              .map((m) => (m['pokemon_v2_move'] as Record<string, string>)?.['name'])
-              .filter(Boolean) ?? [];
-          return { ...pokemon, moves } as Pokemon;
+          return mapPokemonDetailFromApi(raw);
         }),
       );
+  }
+
+  /**
+   * Loads a single Pokémon with moves by id (list cache refresh).
+   *
+   * @param id - Pokémon id
+   * @returns Observable Pokemon
+   */
+  fetchPokemonById(id: number) {
+    return this.fetchPokemonDetail(id).pipe(
+      map((detail) => detail as Pokemon),
+    );
   }
 
   /**

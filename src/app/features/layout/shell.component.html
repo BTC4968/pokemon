@@ -1,24 +1,46 @@
-<div class="shell" [class.sidebar-collapsed]="!ui.sidebarOpen()">
-  <aside class="sidebar">
+<a class="sr-only skip-link" href="#main-content">Skip to main content</a>
+
+<div
+  class="shell"
+  [class.sidebar-collapsed]="!ui.sidebarOpen()"
+  [class.mobile-nav-open]="mobileNavOpen()"
+>
+  @if (mobileNavOpen()) {
+    <button
+      type="button"
+      class="sidebar-backdrop"
+      aria-label="Close navigation"
+      (click)="closeMobileNav()"
+    ></button>
+  }
+
+  <aside class="sidebar" aria-label="Main navigation">
     <div class="brand">
       <span class="pokeball" aria-hidden="true"></span>
-      <div>
+      <div class="brand-text">
         <h1>Trainer HQ</h1>
         <p>Pokédex Dashboard</p>
       </div>
     </div>
 
     <nav>
-      <a routerLink="/pokedex" routerLinkActive="active">Pokédex</a>
-      <a routerLink="/teams" routerLinkActive="active">Team Builder</a>
-      <a routerLink="/battles" routerLinkActive="active">Battle Log</a>
-      <a routerLink="/dashboard" routerLinkActive="active">Analytics</a>
-      <a routerLink="/profile" routerLinkActive="active">Profile</a>
+      @for (item of navItems; track item.path) {
+        <a
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          [attr.aria-current]="ui.activeTab() === item.tab ? 'page' : null"
+          (click)="closeMobileNav()"
+        >
+          <span class="nav-icon" aria-hidden="true">{{ item.icon }}</span>
+          <span class="nav-label">{{ item.label }}</span>
+        </a>
+      }
     </nav>
 
-    <label class="trainer-select">
-      Trainer
+    <label class="trainer-select field">
+      <span class="field__label">Active trainer</span>
       <select
+        class="select"
         [value]="ui.currentTrainerId()"
         (change)="ui.currentTrainerId.set(+$any($event.target).value); refreshTrainerData()"
       >
@@ -28,22 +50,37 @@
       </select>
     </label>
 
-    <button type="button" class="collapse-btn" (click)="ui.toggleSidebar()">
-      {{ ui.sidebarOpen() ? 'Collapse' : 'Expand' }}
+    <button type="button" class="btn btn--ghost collapse-btn" (click)="ui.toggleSidebar()">
+      <span aria-hidden="true">{{ ui.sidebarOpen() ? '◀' : '▶' }}</span>
+      <span class="nav-label">{{ ui.sidebarOpen() ? 'Collapse' : 'Expand' }}</span>
     </button>
   </aside>
 
-  <main class="content">
-    @if (ui.loading()) {
-      <div class="global-loader">
-        <span class="pokeball spin" aria-hidden="true"></span>
-        <span>Loading Pokémon data…</span>
+  <div class="main-column" (click)="closeMobileNav()">
+    <header class="mobile-topbar" (click)="$event.stopPropagation()">
+      <button
+        type="button"
+        class="btn btn--ghost btn--icon"
+        aria-label="Open navigation menu"
+        (click)="mobileNavOpen.set(true)"
+      >
+        ☰
+      </button>
+      <span class="mobile-topbar-title">{{ pageTitle() }}</span>
+    </header>
+
+    <main id="main-content" class="content">
+      @if (ui.loading()) {
+        <div class="global-loader" role="status" aria-live="polite">
+          <span class="pokeball spin" aria-hidden="true"></span>
+          <span>Loading Pokémon data…</span>
+        </div>
+      }
+      <div class="route-container" [@routeAnimations]="ui.activeTab()">
+        <router-outlet />
       </div>
-    }
-    <div class="route-container" [@routeAnimations]="ui.activeTab()">
-      <router-outlet />
-    </div>
-  </main>
+    </main>
+  </div>
 </div>
 
 <app-toast />

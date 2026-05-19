@@ -1,4 +1,4 @@
-import { Pokemon, PokemonAbility, StatName } from '../models/pokemon.model';
+import { Pokemon, PokemonAbility, PokemonDetail, StatName } from '../models/pokemon.model';
 
 const STAT_MAP: Record<string, StatName> = {
   hp: 'hp',
@@ -81,6 +81,40 @@ export function mapAbilitiesFromApi(nodes: Array<Record<string, unknown>>): Poke
       name: String(ability['name'] ?? ''),
       isHidden: Boolean(node['is_hidden']),
       shortEffect: texts[0]?.['short_effect'],
+      effect: texts[0]?.['effect'],
     };
   });
+}
+
+/**
+ * Maps a full Pokémon-by-id GraphQL node into a PokemonDetail for the side panel.
+ *
+ * @param raw - pokemon_v2_pokemon_by_pk node
+ * @returns PokemonDetail with abilities, moves, and species data
+ */
+export function mapPokemonDetailFromApi(raw: Record<string, unknown>): PokemonDetail {
+  const base = mapPokemonFromApi(raw);
+  const abilityNodes =
+    (raw['pokemon_v2_pokemonabilities'] as Array<Record<string, unknown>>) ?? [];
+  const moves =
+    ((raw['pokemon_v2_pokemonmoves'] as Array<Record<string, unknown>>) ?? [])
+      .map((m) => (m['pokemon_v2_move'] as Record<string, string>)?.['name'])
+      .filter(Boolean) as string[];
+
+  const species = raw['pokemon_v2_pokemonspecy'] as Record<string, unknown> | undefined;
+  const flavorNodes =
+    (species?.['pokemon_v2_pokemonspeciesflavortexts'] as Array<Record<string, string>>) ?? [];
+  const evolutionChain = species?.['pokemon_v2_evolutionchain'] as Record<string, unknown> | undefined;
+  const evolutionSpecies =
+    (evolutionChain?.['pokemon_v2_pokemonspecies'] as Array<Record<string, string>>) ?? [];
+
+  return {
+    ...base,
+    baseExperience: Number(raw['base_experience'] ?? 0),
+    captureRate: Number(species?.['capture_rate'] ?? 0),
+    flavorText: flavorNodes[0]?.['flavor_text']?.replace(/\f/g, ' ') ?? '',
+    evolutionLine: evolutionSpecies.map((s) => String(s['name'] ?? '')).filter(Boolean),
+    abilities: mapAbilitiesFromApi(abilityNodes),
+    moves: [...new Set(moves)],
+  };
 }

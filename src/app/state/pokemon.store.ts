@@ -1,6 +1,12 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
-import { Pokemon, TypeEfficacy } from '../core/models/pokemon.model';
+import { Pokemon, StatName, TypeEfficacy } from '../core/models/pokemon.model';
+
+/** Allowed page sizes for the Pokédex table. */
+export type PageSize = 10 | 25 | 50;
+
+/** Column keys used for sorting the Pokédex table. */
+export type PokemonSortKey = keyof Pokemon | 'total' | StatName;
 
 /** Pokémon cache and filter state shape. */
 export interface PokemonState {
@@ -11,8 +17,10 @@ export interface PokemonState {
   typeFilter: string;
   totalMin: number;
   totalMax: number;
-  sortKey: keyof Pokemon | 'total';
+  sortKey: PokemonSortKey;
   sortDir: 'asc' | 'desc';
+  pageSize: PageSize;
+  pageIndex: number;
   typeEfficacies: TypeEfficacy[];
   selectedIds: number[];
 }
@@ -27,6 +35,8 @@ const INITIAL_STATE: PokemonState = {
   totalMax: 900,
   sortKey: 'id',
   sortDir: 'asc',
+  pageSize: 10,
+  pageIndex: 0,
   typeEfficacies: [],
   selectedIds: [],
 };
@@ -72,8 +82,17 @@ export class PokemonStore {
    */
   upsertPokemon(incoming: Pokemon[]): void {
     const map = new Map(this.snapshot().pokemon.map((p) => [p.id, p]));
-    incoming.forEach((p) => map.set(p.id, p));
-    this.patch({ pokemon: Array.from(map.values()).sort((a, b) => a.id - b.id) });
+    let changed = false;
+    incoming.forEach((p) => {
+      const prev = map.get(p.id);
+      if (!prev || prev.total !== p.total || prev.sprite !== p.sprite) {
+        changed = true;
+      }
+      map.set(p.id, p);
+    });
+    if (changed) {
+      this.patch({ pokemon: Array.from(map.values()).sort((a, b) => a.id - b.id) });
+    }
   }
 
   /**
@@ -96,5 +115,32 @@ export class PokemonStore {
    */
   clearSelection(): void {
     this.patch({ selectedIds: [] });
+  }
+
+  /**
+   * Resets to the first page (e.g. after filter changes).
+   */
+  resetPage(): void {
+    this.patch({ pageIndex: 0 });
+  }
+
+  /**
+   * Updates page size and returns to page one.
+   *
+   * @param pageSize - Rows per page (10, 25, or 50)
+   */
+  setPageSize(pageSize: PageSize): void {
+    this.patch({ pageSize, pageIndex: 0 });
+  }
+
+  /**
+   * Navigates to a zero-based page index within valid bounds.
+   *
+   * @param pageIndex - Target page
+   * @param totalPages - Total available pages
+   */
+  setPage(pageIndex: number, totalPages: number): void {
+    const next = Math.max(0, Math.min(pageIndex, Math.max(0, totalPages - 1)));
+    this.patch({ pageIndex: next });
   }
 }

@@ -55,9 +55,9 @@ export class TrainerGraphqlService {
     this.store.patch({ loading: true, error: null });
     return this.apollo
       .use('local')
-      .query<{ trainers: Trainer[] }>({ query: GET_TRAINERS })
+      .query<{ allTrainers: Trainer[] }>({ query: GET_TRAINERS })
       .pipe(
-        map((res) => res.data?.trainers ?? []),
+        map((res) => (res.data?.allTrainers ?? []).map((t) => this.normalizeTrainer(t))),
         tap({
           next: (trainers) => this.store.patch({ trainers, loading: false }),
           error: (err) =>
@@ -76,12 +76,12 @@ export class TrainerGraphqlService {
     this.ensureLocalClient();
     return this.apollo
       .use('local')
-      .query<{ teams: Team[] }>({
+      .query<{ allTeams: Team[] }>({
         query: GET_TEAMS,
-        variables: { trainerId },
+        fetchPolicy: 'network-only',
       })
       .pipe(
-        map((res) => res.data?.teams ?? []),
+        map((res) => (res.data?.allTeams ?? []).map((t) => this.normalizeTeam(t))),
         tap((teams) => this.store.patch({ teams })),
       );
   }
@@ -96,12 +96,12 @@ export class TrainerGraphqlService {
     this.ensureLocalClient();
     return this.apollo
       .use('local')
-      .query<{ battles: Battle[] }>({
+      .query<{ allBattles: Battle[] }>({
         query: GET_BATTLES,
-        variables: { trainerId },
+        fetchPolicy: 'network-only',
       })
       .pipe(
-        map((res) => res.data?.battles ?? []),
+        map((res) => (res.data?.allBattles ?? []).map((b) => this.normalizeBattle(b))),
         tap((battles) => this.store.patch({ battles })),
       );
   }
@@ -115,10 +115,10 @@ export class TrainerGraphqlService {
     this.ensureLocalClient();
     return this.apollo
       .use('local')
-      .query<{ battle_log: import('../models/trainer.model').BattleLogEntry[] }>({
+      .query<{ allBattleLogs: import('../models/trainer.model').BattleLogEntry[] }>({
         query: GET_BATTLE_LOG,
       })
-      .pipe(map((res) => res.data?.battle_log ?? []));
+      .pipe(map((res) => res.data?.allBattleLogs ?? []));
   }
 
   /**
@@ -130,12 +130,13 @@ export class TrainerGraphqlService {
   createTeam(input: { trainer_id: number; name: string; pokemon_ids: number[] }) {
     this.ensureLocalClient();
     const tempId = -Date.now();
+    const createdAt = new Date().toISOString();
     const optimistic: Team = {
       id: tempId,
       trainer_id: input.trainer_id,
       name: input.name,
       pokemon_ids: input.pokemon_ids,
-      created_at: new Date().toISOString(),
+      created_at: createdAt,
     };
     this.store.addTeamOptimistic(optimistic);
 
@@ -143,10 +144,15 @@ export class TrainerGraphqlService {
       .use('local')
       .mutate<{ createTeam: Team }>({
         mutation: CREATE_TEAM,
-        variables: input,
+        variables: {
+          trainer_id: String(input.trainer_id),
+          name: input.name,
+          pokemon_ids: input.pokemon_ids,
+          created_at: createdAt,
+        },
       })
       .pipe(
-        map((res) => res.data?.createTeam as Team),
+        map((res) => this.normalizeTeam(res.data?.createTeam as Team)),
         tap({
           next: (team) => this.store.confirmTeam(tempId, team),
           error: () => this.store.rollbackTeam(tempId),
@@ -168,9 +174,9 @@ export class TrainerGraphqlService {
       .use('local')
       .mutate<{ updateTeam: Team }>({
         mutation: UPDATE_TEAM,
-        variables: { id, name, pokemon_ids },
+        variables: { id: String(id), name, pokemon_ids },
       })
-      .pipe(map((res) => res.data?.updateTeam as Team));
+      .pipe(map((res) => this.normalizeTeam(res.data?.updateTeam as Team)));
   }
 
   /**
@@ -183,7 +189,7 @@ export class TrainerGraphqlService {
     this.ensureLocalClient();
     return this.apollo.use('local').mutate({
       mutation: DELETE_TEAM,
-      variables: { id },
+      variables: { id: String(id) },
     });
   }
 
@@ -199,10 +205,18 @@ export class TrainerGraphqlService {
       .use('local')
       .mutate<{ createBattle: Battle }>({
         mutation: CREATE_BATTLE,
-        variables: battle,
+        variables: {
+          trainer_id: String(battle.trainer_id),
+          opponent_name: battle.opponent_name,
+          team_id: String(battle.team_id),
+          result: battle.result,
+          date: battle.date,
+          score_trainer: battle.score_trainer,
+          score_opponent: battle.score_opponent,
+        },
       })
       .pipe(
-        map((res) => res.data?.createBattle as Battle),
+        map((res) => this.normalizeBattle(res.data?.createBattle as Battle)),
         tap((created) => this.store.patch({ battles: [...this.store.snapshot().battles, created] })),
       );
   }
@@ -219,16 +233,61 @@ export class TrainerGraphqlService {
       .use('local')
       .mutate<{ updateTrainer: Trainer }>({
         mutation: UPDATE_TRAINER,
-        variables: trainer,
+        variables: {
+          id: String(trainer.id),
+          name: trainer.name,
+          badge_count: trainer.badge_count,
+          rank: trainer.rank,
+          region: trainer.region,
+        },
       })
       .pipe(
-        map((res) => res.data?.updateTrainer as Trainer),
+        map((res) => this.normalizeTrainer(res.data?.updateTrainer as Trainer)),
         tap((updated) => {
           const trainers = this.store.snapshot().trainers.map((t) =>
-            t.id === updated.id ? updated : t,
+            Number(t.id) === Number(updated.id) ? updated : t,
           );
           this.store.patch({ trainers });
         }),
       );
+  }
+
+  /**
+   * Coerces GraphQL ID fields on a team into numbers for the app model.
+   *
+   * @param team - Raw team from the API
+   * @returns Normalized team
+   */
+  private normalizeTeam(team: Team): Team {
+    return {
+      ...team,
+      id: Number(team.id),
+      trainer_id: Number(team.trainer_id),
+    };
+  }
+
+  /**
+   * Coerces GraphQL ID fields on a battle into numbers.
+   *
+   * @param battle - Raw battle from the API
+   * @returns Normalized battle
+   */
+  private normalizeBattle(battle: Battle): Battle {
+    return {
+      ...battle,
+      id: Number(battle.id),
+      trainer_id: Number(battle.trainer_id),
+      team_id: Number(battle.team_id),
+    };
+  }
+
+  /**
+   * Coerces GraphQL ID fields on a trainer into numbers.
+   *
+   * @param trainer - Raw trainer from the API
+   * @returns Normalized trainer
+   */
+  private normalizeTrainer(trainer: Trainer): Trainer {
+    return { ...trainer, id: Number(trainer.id) };
   }
 }

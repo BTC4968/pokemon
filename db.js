@@ -162,7 +162,7 @@ module.exports = {
       score_opponent: 0,
     },
   ],
-  battle_log: [
+  battleLogs: [
     {
       id: 1,
       battle_id: 1,

@@ -6,31 +6,38 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { ScrollingModule } from '@angular/cdk/scrolling';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { PokemonSelectors } from '../../state/pokemon.selectors';
-import { PokemonStore } from '../../state/pokemon.store';
+import { PageSize, PokemonSortKey, PokemonStore } from '../../state/pokemon.store';
 import { AppSignalsService } from '../../core/services/app-signals.service';
 import { PokemonGraphqlService } from '../../core/services/pokemon-graphql.service';
 import { TypeBadgeComponent } from '../../shared/components/type-badge/type-badge.component';
 import { TypeHighlightDirective } from '../../shared/directives/type-highlight.directive';
 import { PokemonDetailPanelComponent } from './pokemon-detail-panel.component';
-import { Pokemon } from '../../core/models/pokemon.model';
-import { switchMap, tap } from 'rxjs';
+import { PokedexChartsComponent } from './pokedex-charts.component';
+import { Pokemon, StatName } from '../../core/models/pokemon.model';
+import { tap } from 'rxjs';
+import {
+  buildPaginationWindow,
+  PaginationControl,
+} from '../../core/utils/pagination-window';
+
+/** Page size options shown in the paginator. */
+const PAGE_SIZES: PageSize[] = [10, 25, 50];
 
 /**
- * Virtual-scrolling Pokédex table with filters and bulk team actions.
+ * Paginated Pokédex table with filters, sorting, and bulk team actions.
  */
 @Component({
   selector: 'app-pokedex',
   standalone: true,
   imports: [
-    ScrollingModule,
     FormsModule,
     TypeBadgeComponent,
     TypeHighlightDirective,
     PokemonDetailPanelComponent,
+    PokedexChartsComponent,
   ],
   templateUrl: './pokedex.component.html',
   styleUrl: './pokedex.component.scss',
@@ -43,40 +50,43 @@ export class PokedexComponent implements OnInit {
   private readonly pokemonApi = inject(PokemonGraphqlService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly list = toSignal(this.selectors.sortedPokemon$, { initialValue: [] as Pokemon[] });
-  readonly loadingMore = signal(false);
-  private offset = 0;
+  readonly pageSizes = PAGE_SIZES;
+  readonly list = toSignal(this.selectors.paginatedPokemon$, { initialValue: [] as Pokemon[] });
+  readonly pagination = toSignal(this.selectors.paginationMeta$, {
+    initialValue: { total: 0, totalPages: 1, pageIndex: 0, pageSize: 10, from: 0, to: 0 },
+  });
+  readonly loading = signal(false);
+  private apiOffset = 0;
+  private readonly targetCount = 151;
 
   readonly typeOptions = ['', 'fire', 'water', 'grass', 'electric', 'psychic', 'dragon'];
 
   /**
-   * Initializes debounced search binding and first lazy batch.
+   * Loads the first page of data and additional API batches for client pagination.
    */
   ngOnInit(): void {
     this.ui.activeTab.set('pokedex');
-    this.loadMore();
-
-    toObservable(this.ui.highlightType)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe();
+    this.loadFromApi();
   }
 
   /**
-   * Updates the name search term in the store.
+   * Updates the name search term and resets pagination.
    *
    * @param value - Search input value
    */
   onSearch(value: string): void {
     this.store.patch({ searchTerm: value });
+    this.store.resetPage();
   }
 
   /**
-   * Updates the selected type filter.
+   * Updates the selected type filter and resets pagination.
    *
    * @param value - Type slug or empty
    */
   onTypeFilter(value: string): void {
     this.store.patch({ typeFilter: value });
+    this.store.resetPage();
   }
 
   /**
@@ -87,47 +97,102 @@ export class PokedexComponent implements OnInit {
    */
   onTotalRange(min: number, max: number): void {
     this.store.patch({ totalMin: min, totalMax: max });
+    this.store.resetPage();
   }
 
   /**
-   * Toggles sort direction for a stat column.
+   * Changes rows per page (10, 25, or 50).
    *
-   * @param key - Sort key
+   * @param value - Page size from select
    */
-  sortBy(key: keyof Pokemon | 'total'): void {
+  onPageSizeChange(value: string | number): void {
+    this.store.setPageSize(Number(value) as PageSize);
+  }
+
+  /**
+   * Goes to a specific page index.
+   *
+   * @param pageIndex - Zero-based page
+   */
+  goToPage(pageIndex: number): void {
+    this.store.setPage(pageIndex, this.pagination().totalPages);
+  }
+
+  /**
+   * Moves to the previous page if possible.
+   */
+  prevPage(): void {
+    this.goToPage(this.pagination().pageIndex - 1);
+  }
+
+  /**
+   * Moves to the next page if possible.
+   */
+  nextPage(): void {
+    this.goToPage(this.pagination().pageIndex + 1);
+  }
+
+  /**
+   * Toggles sort direction for a column.
+   *
+   * @param key - Sort key (stat name, total, name, id)
+   */
+  sortBy(key: PokemonSortKey): void {
     const state = this.store.snapshot();
     const dir = state.sortKey === key && state.sortDir === 'asc' ? 'desc' : 'asc';
     this.store.patch({ sortKey: key, sortDir: dir });
+    this.store.resetPage();
   }
 
   /**
-   * Opens the detail side panel for a Pokémon row.
+   * Sort helper for stat column headers.
+   *
+   * @param stat - Base stat slug
+   */
+  sortByStat(stat: StatName): void {
+    this.sortBy(stat);
+  }
+
+  /**
+   * Selects a Pokémon for the radar chart without opening the detail panel.
    *
    * @param pokemon - Selected row
    */
-  openDetail(pokemon: Pokemon): void {
-    this.ui.selectPokemon(pokemon);
-    this.pokemonApi.fetchPokemonById(pokemon.id).subscribe((detail) => {
+  selectForCharts(pokemon: Pokemon): void {
+    this.ui.selectPokemon(pokemon, { openPanel: false });
+  }
+
+  /**
+   * Opens the full detail side panel for a Pokémon row.
+   *
+   * @param pokemon - Selected row
+   */
+  openDetailPanel(pokemon: Pokemon): void {
+    this.ui.selectPokemon(pokemon, { openPanel: true });
+    this.pokemonApi.fetchPokemonDetail(pokemon.id).subscribe((detail) => {
       this.store.upsertPokemon([detail]);
-      this.ui.selectPokemon(detail);
     });
   }
 
   /**
-   * Lazy-loads the next Pokémon batch for virtual scroll.
+   * Fetches Pokémon from the API until the cache reaches targetCount.
    */
-  loadMore(): void {
-    if (this.loadingMore()) {
+  loadFromApi(): void {
+    if (this.loading() || this.apiOffset >= this.targetCount) {
       return;
     }
-    this.loadingMore.set(true);
+    this.loading.set(true);
+    const limit = 50;
     this.pokemonApi
-      .fetchPokemonPage(20, this.offset)
+      .fetchPokemonPage(limit, this.apiOffset)
       .pipe(
         tap((batch) => {
           this.store.upsertPokemon(batch);
-          this.offset += 20;
-          this.loadingMore.set(false);
+          this.apiOffset += limit;
+          this.loading.set(false);
+          if (this.apiOffset < this.targetCount && batch.length === limit) {
+            this.loadFromApi();
+          }
         }),
         takeUntilDestroyed(this.destroyRef),
       )
@@ -145,7 +210,28 @@ export class PokedexComponent implements OnInit {
   }
 
   /**
-   * Tracks virtual scroll rows by Pokémon id.
+   * Returns a compact paginator model (pages + ellipses).
+   *
+   * @returns Pagination controls for the template
+   */
+  pageControls(): PaginationControl[] {
+    const { pageIndex, totalPages } = this.pagination();
+    return buildPaginationWindow(pageIndex, totalPages);
+  }
+
+  /**
+   * TrackBy for pagination control items.
+   *
+   * @param _ - Index
+   * @param item - Page or ellipsis control
+   * @returns Stable track key
+   */
+  trackPageControl(_: number, item: PaginationControl): string | number {
+    return item.type === 'page' ? item.index : item.id;
+  }
+
+  /**
+   * Tracks table rows by Pokémon id.
    *
    * @param _ - Index
    * @param item - Pokémon row

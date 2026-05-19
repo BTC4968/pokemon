@@ -26,6 +26,17 @@ export interface PokemonAbility {
   name: string;
   isHidden: boolean;
   shortEffect?: string;
+  effect?: string;
+}
+
+/** Full detail payload for the side panel (single-Pokémon fetch). */
+export interface PokemonDetail extends Pokemon {
+  baseExperience: number;
+  captureRate: number;
+  flavorText: string;
+  evolutionLine: string[];
+  abilities: PokemonAbility[];
+  moves: string[];
 }
 
 /** Type efficacy edge for matchup calculations. */

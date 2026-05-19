@@ -1,5 +1,7 @@
 import { inject, Injectable } from '@angular/core';
+import { toObservable } from '@angular/core/rxjs-interop';
 import { combineLatest, distinctUntilChanged, map, shareReplay } from 'rxjs';
+import { AppSignalsService } from '../core/services/app-signals.service';
 import { PokemonStore } from './pokemon.store';
 import { TrainerStore } from './trainer.store';
 
@@ -10,13 +12,21 @@ import { TrainerStore } from './trainer.store';
 export class TrainerSelectors {
   private readonly trainerStore = inject(TrainerStore);
   private readonly pokemonStore = inject(PokemonStore);
+  private readonly ui = inject(AppSignalsService);
   private readonly trainerState$ = this.trainerStore.getState$();
   private readonly pokemonState$ = this.pokemonStore.getState$();
 
-  /** Battles for the active trainer id stream. */
+  /** Battles for the sidebar-selected trainer only. */
   readonly battlesForTrainer$ = combineLatest([
     this.trainerState$.pipe(map((s) => s.battles), distinctUntilChanged()),
-  ]).pipe(map(([battles]) => battles), shareReplay(1));
+    toObservable(this.ui.currentTrainerId),
+  ]).pipe(
+    map(([battles, trainerId]) =>
+      battles.filter((b) => Number(b.trainer_id) === Number(trainerId)),
+    ),
+    distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
+    shareReplay(1),
+  );
 
   /** Win rate as a fraction between 0 and 1. */
   readonly winRate$ = this.battlesForTrainer$.pipe(
@@ -72,6 +82,7 @@ export class TrainerSelectors {
         return { ...team, totalStats, typeCounts, members };
       }),
     ),
+    distinctUntilChanged((a, b) => JSON.stringify(a) === JSON.stringify(b)),
     shareReplay(1),
   );
 }
