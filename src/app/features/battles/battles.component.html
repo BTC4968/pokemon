@@ -1,0 +1,55 @@
+<section class="battles-page">
+  <header>
+    <h2>Battle Log</h2>
+    <p>Win rate: {{ (ui.winLossRatio().ratio * 100) | number: '1.0-0' }}%</p>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <h3>Log Battle</h3>
+      <form [formGroup]="logForm" (ngSubmit)="logBattle()">
+        <input formControlName="opponent_name" placeholder="Opponent name" />
+        <input type="number" formControlName="team_id" placeholder="Team id" />
+        <select formControlName="result">
+          <option value="win">Win</option>
+          <option value="loss">Loss</option>
+        </select>
+        <input type="number" formControlName="score_trainer" />
+        <input type="number" formControlName="score_opponent" />
+        <button type="submit">Log result</button>
+      </form>
+    </div>
+
+    <div class="card feed">
+      <h3>Live feed (polled)</h3>
+      <p class="hint">Polling every 5s — json-graphql-server has no WebSocket transport.</p>
+      @for (entry of liveFeed(); track entry.id) {
+        <article [class]="entry.severity">
+          <time>{{ entry.timestamp | date: 'short' }}</time>
+          <p>{{ entry.message }}</p>
+        </article>
+      }
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Date</th>
+        <th>Opponent</th>
+        <th>Result</th>
+        <th>Score</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (b of battles(); track b.id) {
+        <tr>
+          <td>{{ b.date }}</td>
+          <td>{{ b.opponent_name }}</td>
+          <td [class.win]="b.result === 'win'">{{ b.result }}</td>
+          <td>{{ b.score_trainer }} - {{ b.score_opponent }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>

@@ -1,0 +1,107 @@
+<section class="team-page">
+  <header>
+    <h2>Team Builder</h2>
+    <p>Drag Pokémon into slots or pick from search. {{ ui.teamTotalBaseStats() }} total BST.</p>
+  </header>
+
+  @if (weaknessWarning()) {
+    <div class="advisory">{{ weaknessWarning() }}</div>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="saveTeam()" class="builder-form">
+    <label>
+      Team name
+      <input formControlName="name" />
+      @if (form.get('name')?.touched && form.get('name')?.hasError('required')) {
+        <small class="error">Name is required</small>
+      }
+      @if (form.get('name')?.hasError('teamNameTaken')) {
+        <small class="error">Team name already exists</small>
+      }
+    </label>
+
+    <label class="toggle">
+      <input type="checkbox" [checked]="ui.competitiveMode()" (change)="ui.competitiveMode.set($any($event.target).checked)" />
+      Competitive Mode
+    </label>
+
+    @if (ui.competitiveMode()) {
+      <label>
+        Tier
+        <select formControlName="tier">
+          @for (tier of tiers; track tier) {
+            <option [value]="tier">{{ tier }}</option>
+          }
+        </select>
+      </label>
+    }
+
+    <div class="search">
+      <input placeholder="Search Pokémon (autocomplete)…" (input)="onSearch($any($event.target).value)" />
+      <div class="suggestions">
+        @for (p of suggestions(); track p.id) {
+          <button type="button" class="option" (click)="addPokemon(p)">
+            <img [src]="p.sprite" alt="" />
+            <span>{{ p.name }}</span>
+            @for (t of p.types; track t) {
+              <app-type-badge [type]="t" />
+            }
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="chips">
+      @for (id of ui.teamPokemonIds(); track id) {
+        <span class="chip">
+          {{ pokemonById(id)?.name }}
+          <button type="button" (click)="removePokemon(id)">×</button>
+        </span>
+      }
+    </div>
+
+    <div cdkDropListGroup>
+      <div
+        cdkDropList
+        [cdkDropListData]="ui.teamPokemonIds()"
+        class="slots"
+        (cdkDropListDropped)="drop($event)"
+      >
+        @for (id of ui.teamPokemonIds(); track id; let i = $index) {
+          <div class="slot" cdkDrag>
+            <img [src]="pokemonById(id)?.sprite" alt="" />
+            <div [formGroup]="membersArray().at(i)">
+              <input placeholder="Nickname" formControlName="nickname" />
+              <select formControlName="heldItem">
+                @for (item of heldItems; track item) {
+                  <option [value]="item">{{ item }}</option>
+                }
+              </select>
+              @if (ui.competitiveMode()) {
+                <div class="ev-grid">
+                  <input type="number" formControlName="evHp" placeholder="HP EV" />
+                  <input type="number" formControlName="evAttack" placeholder="Atk EV" />
+                  <input type="number" formControlName="evDefense" placeholder="Def EV" />
+                </div>
+              }
+            </div>
+          </div>
+        }
+        @for (i of emptySlots(); track i) {
+          <div class="slot empty">Drop here</div>
+        }
+      </div>
+    </div>
+
+    <div class="coverage">
+      <h3>Type coverage</h3>
+      @for (t of coverageEntries(); track t.type) {
+        <span>{{ t.type }}: {{ t.count }}</span>
+      }
+    </div>
+
+    <button type="submit" class="primary" [disabled]="ui.teamPokemonIds().length < 1 || ui.teamPokemonIds().length > 6">
+      Save Team
+    </button>
+  </form>
+</section>

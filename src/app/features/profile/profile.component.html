@@ -1,0 +1,21 @@
+<section class="profile-page">
+  @if (activeTrainer(); as trainer) {
+    <header class="hero">
+      @if (trainer.avatar_url) {
+        <img [src]="trainer.avatar_url" [alt]="trainer.name" />
+      }
+      <div>
+        <h2>{{ trainer.name }}</h2>
+        <p>{{ trainer.rank }} · {{ trainer.region }}</p>
+      </div>
+    </header>
+  }
+
+  <form [formGroup]="form" (ngSubmit)="save()" class="profile-form">
+    <label>Name <input formControlName="name" /></label>
+    <label>Region <input formControlName="region" /></label>
+    <label>Badges <input type="number" formControlName="badge_count" /></label>
+    <label>Rank <input formControlName="rank" /></label>
+    <button type="submit">Save profile</button>
+  </form>
+</section>

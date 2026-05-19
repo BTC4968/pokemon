@@ -1,0 +1,41 @@
+@if (pokemon(); as p) {
+  <aside class="panel open">
+    <header>
+      <h2>#{{ p.id }} {{ p.name }}</h2>
+      <button type="button" (click)="close()">×</button>
+    </header>
+
+    <img [src]="p.sprite" [alt]="p.name" class="artwork bounce" />
+
+    <div class="types">
+      @for (t of p.types; track t) {
+        <app-type-badge [type]="t" />
+      }
+    </div>
+
+    <section class="video-block">
+      @if (hasMappedVideo() && videoUrl()) {
+        <div class="video-wrap" [class.playing]="videoPlaying">
+          <iframe [src]="videoUrl()" title="Pokémon video" allowfullscreen></iframe>
+          <button type="button" class="overlay" (click)="toggleVideo()">
+            {{ videoPlaying ? 'Pause' : 'Play' }}
+          </button>
+        </div>
+      } @else {
+        <div class="placeholder">
+          <img [src]="p.sprite" alt="" />
+          <p>No video available</p>
+          <small>Showing official artwork instead</small>
+        </div>
+      }
+    </section>
+
+    <section class="cry">
+      <button type="button" (click)="audioRef.play(); audioPlaying = true">
+        Play cry
+      </button>
+      <audio #audioRef [src]="cryUrl()" (ended)="audioPlaying = false"></audio>
+    </section>
+
+  </aside>
+}

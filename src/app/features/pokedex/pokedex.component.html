@@ -1,0 +1,70 @@
+<section class="pokedex-page">
+  <header class="page-header">
+    <div>
+      <h2>Pokédex</h2>
+      <p>Browse, filter, and add Pokémon to your team.</p>
+    </div>
+    <div class="filters">
+      <input placeholder="Search name…" (input)="onSearch($any($event.target).value)" />
+      <select (change)="onTypeFilter($any($event.target).value)">
+        @for (t of typeOptions; track t) {
+          <option [value]="t">{{ t || 'All types' }}</option>
+        }
+      </select>
+      <label>
+        Highlight type
+        <select [value]="ui.highlightType()" (change)="ui.highlightType.set($any($event.target).value)">
+          @for (t of typeOptions.slice(1); track t) {
+            <option [value]="t">{{ t }}</option>
+          }
+        </select>
+      </label>
+      <label>
+        Min BST
+        <input type="range" min="180" max="700" [value]="store.snapshot().totalMin" (input)="onTotalRange(+$any($event.target).value, store.snapshot().totalMax)" />
+      </label>
+      <button type="button" class="primary" (click)="addSelectedToTeam()">Add to Team</button>
+    </div>
+  </header>
+
+  <div class="table-head">
+    <span></span>
+    <button type="button" (click)="sortBy('name')">Name</button>
+    <span>Types</span>
+    <button type="button" (click)="sortBy('stats')">HP</button>
+    <button type="button" (click)="sortBy('total')">Total</button>
+  </div>
+
+  @if (loadingMore() && !list().length) {
+    <div class="skeleton-grid">
+      @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+        <div class="skeleton-card shimmer"></div>
+      }
+    </div>
+  }
+
+  <cdk-virtual-scroll-viewport itemSize="64" class="viewport" (scrolledIndexChange)="loadMore()">
+    <div
+      *cdkVirtualFor="let p of list(); trackBy: trackById"
+      class="row stagger"
+      [appTypeHighlight]="ui.highlightType()"
+      [pokemonTypes]="p.types"
+      (click)="openDetail(p)"
+    >
+      <input type="checkbox" [checked]="store.snapshot().selectedIds.includes(p.id)" (click)="$event.stopPropagation(); store.toggleSelected(p.id)" />
+      <img [src]="p.sprite" [alt]="p.name" class="sprite bounce" />
+      <span class="name">{{ p.name }}</span>
+      <span class="types">
+        @for (t of p.types; track t) {
+          <app-type-badge [type]="t" />
+        }
+      </span>
+      <span>{{ p.stats.hp }}</span>
+      <span>{{ p.total }}</span>
+    </div>
+  </cdk-virtual-scroll-viewport>
+</section>
+
+@if (ui.detailPanelOpen()) {
+  <app-pokemon-detail-panel [pokemon]="ui.selectedPokemon()" (closed)="ui.selectPokemon(null)" />
+}

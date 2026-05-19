@@ -1,0 +1,41 @@
+.profile-page .hero {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  margin-bottom: 1rem;
+
+  img {
+    width: 96px;
+    border-radius: 50%;
+    border: 3px solid #3b82f6;
+  }
+}
+
+.profile-form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 420px;
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  input {
+    background: #1e293b;
+    border: 1px solid #334155;
+    color: #e2e8f0;
+    border-radius: 8px;
+    padding: 0.5rem;
+  }
+
+  button {
+    background: #3b82f6;
+    color: #fff;
+    border: 0;
+    border-radius: 8px;
+    padding: 0.6rem;
+    cursor: pointer;
+  }
+}

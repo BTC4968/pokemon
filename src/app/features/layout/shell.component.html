@@ -1,0 +1,49 @@
+<div class="shell" [class.sidebar-collapsed]="!ui.sidebarOpen()">
+  <aside class="sidebar">
+    <div class="brand">
+      <span class="pokeball" aria-hidden="true"></span>
+      <div>
+        <h1>Trainer HQ</h1>
+        <p>Pokédex Dashboard</p>
+      </div>
+    </div>
+
+    <nav>
+      <a routerLink="/pokedex" routerLinkActive="active">Pokédex</a>
+      <a routerLink="/teams" routerLinkActive="active">Team Builder</a>
+      <a routerLink="/battles" routerLinkActive="active">Battle Log</a>
+      <a routerLink="/dashboard" routerLinkActive="active">Analytics</a>
+      <a routerLink="/profile" routerLinkActive="active">Profile</a>
+    </nav>
+
+    <label class="trainer-select">
+      Trainer
+      <select
+        [value]="ui.currentTrainerId()"
+        (change)="ui.currentTrainerId.set(+$any($event.target).value); refreshTrainerData()"
+      >
+        @for (t of trainers(); track t.id) {
+          <option [value]="t.id">{{ t.name }}</option>
+        }
+      </select>
+    </label>
+
+    <button type="button" class="collapse-btn" (click)="ui.toggleSidebar()">
+      {{ ui.sidebarOpen() ? 'Collapse' : 'Expand' }}
+    </button>
+  </aside>
+
+  <main class="content">
+    @if (ui.loading()) {
+      <div class="global-loader">
+        <span class="pokeball spin" aria-hidden="true"></span>
+        <span>Loading Pokémon data…</span>
+      </div>
+    }
+    <div class="route-container" [@routeAnimations]="ui.activeTab()">
+      <router-outlet />
+    </div>
+  </main>
+</div>
+
+<app-toast />
